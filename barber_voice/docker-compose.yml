@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  # Serviço do Banco de Dados PostgreSQL
+  db:
+    image: postgres:15-alpine
+    container_name: postgres_barber_db
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:-barber_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-barber_pass}
+      POSTGRES_DB: ${DB_NAME:-barber_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      # Persiste os dados fora do contêiner
+      - postgres_data:/var/lib/postgresql/data
+      # Carrega o script de inicialização do banco
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+
+  # Serviço da Aplicação Flet/Python
+  app:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    container_name: flet_barber_app
+    restart: on-failure
+    ports:
+      # Mapeia a porta 8080 do contêiner para a porta 80 do host
+      - "8000:8080"
+    environment:
+      # Variáveis de ambiente que a aplicação Python usará para conectar ao DB
+      DB_HOST: db # Nome do serviço no docker-compose
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-barber_db}
+      DB_USER: ${DB_USER:-barber_user}
+      DB_PASSWORD: ${DB_PASSWORD:-barber_pass}
+    depends_on:
+      - db # Garante que o DB inicie antes da aplicação
+    # O comando CMD está no Dockerfile, não é necessário aqui
+
+volumes:
+  postgres_data:
